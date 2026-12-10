@@ -69,7 +69,6 @@ Run these commands on the **Nextcloud server** (or inside the Nextcloud containe
 
    ```bash
    cd /var/www/html/apps             # official Nextcloud Docker image
-   # cd /var/www/nextcloud/apps      # standard install
    ```
 
    Not sure where it is? Look for `apps_paths` in `config/config.php`.

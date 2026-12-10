@@ -1,7 +1,7 @@
 {
   "name": "bolddocserver",
   "version": "1.0.1",
-  "description": "Edit Word, Excel, PDF, and image files and view PowerPoint in your browser with self-hosted BoldDocServer.",
+  "description": "Work with Word, Excel, PDF, PowerPoint and image files in your browser with self-hosted BoldDocServer.",
   "homepage": "https://bolddocserver.com",
   "private": true,
   "scripts": {

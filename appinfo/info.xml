@@ -6,7 +6,7 @@
     <name>BoldDocServer</name>
 
     <summary>
-        Edit Word, Excel, PDF, and image files and view PowerPoint in your browser with self-hosted BoldDocServer
+        Work with Word, Excel, PDF, PowerPoint and image files in your browser with self-hosted BoldDocServer
     </summary>
 
     <description><![CDATA[BoldDocServer brings browser-based document editing to Nextcloud, using your own self-hosted BoldDocServer.
