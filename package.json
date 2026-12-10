@@ -1,0 +1,22 @@
+{
+  "name": "bolddocserver",
+  "version": "1.0.1",
+  "description": "Edit Word, Excel, PDF, and image files and view PowerPoint in your browser with self-hosted BoldDocServer.",
+  "homepage": "https://bolddocserver.com",
+  "private": true,
+  "scripts": {
+    "build": "webpack --mode production",
+    "dev": "webpack --mode development"
+  },
+  "dependencies": {
+    "@nextcloud/axios": "^2.6.0",
+    "@nextcloud/files": "^4.0.0",
+    "@nextcloud/l10n": "^3.0.0",
+    "@nextcloud/router": "^3.2.0"
+  },
+  "devDependencies": {
+    "@nextcloud/webpack-vue-config": "^7.1.0",
+    "webpack": "^5.0.0",
+    "webpack-cli": "^6.0.0"
+  }
+}
