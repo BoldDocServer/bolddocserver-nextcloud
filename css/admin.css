@@ -1,0 +1,19 @@
+.wopi-url{
+    display: block;
+    width: min(100%,720px);
+    margin: 6px 0 16px;
+}
+.wopi-actions{
+    display: flex;
+    gap: 8px;
+    margin-top: 8px
+}
+#wopi-status{
+    margin-top: 12px;
+}
+#wopi-status.error {
+    color: var(--color-error);
+}
+#bolddocserver-admin .wopi-actions {
+	margin-top: 20px;
+}

@@ -1,0 +1,88 @@
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden !important;
+}
+
+/*
+ * Prevent Nextcloud application containers from producing
+ * an additional page-level scrollbar.
+ */
+#content,
+#content-vue,
+#app-content,
+.app-content {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box;
+}
+
+/*
+ * Fill the browser area below the Nextcloud header.
+ *
+ * The container itself must not scroll. Any necessary document
+ * scrolling is handled by BoldDocServer inside the iframe.
+ */
+#bolddocserver-editor-container {
+    position: fixed;
+    top: 44px;
+    right: 0;
+    bottom: 0;
+    left: 0;
+
+    width: auto;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    overflow: hidden !important;
+    box-sizing: border-box;
+}
+
+/*
+ * The launch form is used only for submitting the WOPI request.
+ */
+#bolddocserver-launch-form {
+    display: none !important;
+    width: 0;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+/*
+ * Position the iframe exactly inside its container.
+ *
+ * Using absolute positioning with inset: 0 is safer than height: 100%
+ * because it prevents rounding and inherited-height overflow.
+ */
+#bolddocserver-editor-frame {
+    position: absolute;
+    inset: 0;
+
+    display: block;
+
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    overflow: hidden;
+    box-sizing: border-box;
+}
