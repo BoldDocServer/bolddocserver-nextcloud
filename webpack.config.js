@@ -1,10 +1,18 @@
 const path = require('path')
-const webpackConfig = require('@nextcloud/webpack-vue-config')
 
-webpackConfig.entry = {
-    bolddocserver: path.join(__dirname, 'src', 'main.js'),
-    'admin-settings': path.join(__dirname, 'src', 'admin-settings.js'),
-    launch: path.join(__dirname, 'src', 'launch.js'),
+module.exports = {
+  entry: {
+    bolddocserver: path.resolve(__dirname, 'src', 'main.js'),
+    'admin-settings': path.resolve(__dirname, 'src', 'admin-settings.js'),
+    launch: path.resolve(__dirname, 'src', 'launch.js'),
+  },
+
+  output: {
+    path: path.resolve(__dirname, 'js'),
+    filename: '[name].js',
+    clean: true,
+  },
+
+  mode: 'production',
+  devtool: false,
 }
-
-module.exports = webpackConfig
