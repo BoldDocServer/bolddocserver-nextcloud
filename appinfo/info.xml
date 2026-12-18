@@ -45,6 +45,7 @@ BoldDocServer is built by Syncfusion. See the BoldDocServer **[documentation](ht
     <website>https://www.bolddocserver.com</website>
     <bugs>https://github.com/BoldDocServer/bolddocserver-nextcloud/issues</bugs>
     <repository type="git">https://github.com/BoldDocServer/bolddocserver-nextcloud</repository>
+    <screenshot>https://raw.githubusercontent.com/BoldDocServer/bolddocserver-nextcloud/master/screenshots/BoldDocServer-Nextcloud.png</screenshot>
 
     <documentation>
         <developer>https://docs.bolddocserver.com</developer>
