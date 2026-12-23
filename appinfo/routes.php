@@ -29,5 +29,10 @@ return [
             'url' => '/settings',
             'verb' => 'POST',
         ],
+        [
+            'name' => 'wopi#postFile',
+            'url' => '/wopi/files/{fileId}',
+            'verb' => 'POST',
+        ],
     ],
 ];
