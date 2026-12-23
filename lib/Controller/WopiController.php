@@ -11,19 +11,23 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataDisplayResponse;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Http\TemplateResponse;
+use OCP\AppFramework\Http\ContentSecurityPolicy;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
+use OCP\Files\Lock\ILock;
+use OCP\Files\Lock\ILockManager;
+use OCP\Files\Lock\LockContext;
 use OCP\Http\Client\IClientService;
 use OCP\IRequest;
 use OCP\IURLGenerator;
 use OCP\IUserSession;
 use OCP\ICacheFactory;
 use OCP\Constants;
-use OCP\AppFramework\Http\ContentSecurityPolicy;
-use OCP\AppFramework\Http\Attribute\NoAdminRequired;
-use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
-use OCP\AppFramework\Http\Attribute\PublicPage;
+
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use SimpleXMLElement;
@@ -32,7 +36,9 @@ use Throwable;
 class WopiController extends Controller {
     private const WOPI_SESSION_TIMEOUT_SECONDS = 36000;
     private const TOKEN_CACHE_PREFIX = 'token:';
+    private const LOCK_CACHE_PREFIX = 'lock:';
 
+    private const LOCK_LIFETIME_SECONDS = 1800;
     public function __construct(
         IRequest $request,
         private IRootFolder $rootFolder,
@@ -42,6 +48,7 @@ class WopiController extends Controller {
         private ICacheFactory $cacheFactory,
         private LoggerInterface $logger,
         private ConfigurationService $configuration,
+        private ILockManager $lockManager,
     ) {
         parent::__construct(Application::APP_ID, $request);
     }
@@ -188,9 +195,9 @@ class WopiController extends Controller {
                 'ReadOnly' => !$canWrite,
                 'RestrictedWebViewOnly' => false,
                 'SupportsUpdate' => $canWrite,
-                'SupportsLocks' => false,
-                'SupportsGetLock' => false,
-                'SupportsExtendedLockLength' => false,
+                'SupportsLocks' => true,
+                'SupportsGetLock' => true,
+                'SupportsExtendedLockLength' => true,
                 'SupportsRename' => false,
                 'SupportsDelete' => false,
                 'SupportsFolders' => false,
@@ -313,6 +320,18 @@ class WopiController extends Controller {
                 );
             }
 
+            $currentLock = $this->getCurrentLock($fileId);
+            $requestLock = $this->getRequestHeader('X-WOPI-Lock');
+            if (
+                $currentLock !== null &&
+                $currentLock !== $requestLock
+            ) {
+                return $this->lockMismatch(
+                    $currentLock,
+                    'File is locked by another session'
+                );
+            }
+
             $content = file_get_contents('php://input');
 
             if ($content === false) {
@@ -322,7 +341,32 @@ class WopiController extends Controller {
                 );
             }
 
-            $fileNode->putContent($content);
+            /*
+             * IMPORTANT:
+             *
+             * Execute PutFile inside BoldDocServer's native
+             * application lock scope.
+             *
+             * This allows the WOPI host to save while the
+             * collaborative lock remains active.
+             */
+
+            $lockContext = $this->createLockContext($fileNode);
+
+            $this->lockManager->runInScope(
+                $lockContext,
+                function () use ($fileNode, $content): void {
+                    $fileNode->putContent($content);
+                }
+            );
+
+            $this->logger->info(
+                'BoldDocServer WOPI PutFile completed',
+                [
+                    'app' => Application::APP_ID,
+                    'fileId' => $fileId,
+                ]
+            );
 
             return new JSONResponse([
                 'ItemVersion' => $this->getFileVersion($fileNode),
@@ -332,14 +376,8 @@ class WopiController extends Controller {
                 ),
             ]);
         } catch (Throwable $exception) {
-            $this->logger->error(
-                'WOPI PutFile error: ' . $exception->getMessage(),
-                [
-                    'app' => Application::APP_ID,
-                    'exception' => $exception,
-                    'fileId' => $fileId,
-                ]
-            );
+
+            $this->logError('WOPI PutFile error', $exception, $fileId);
 
             return new JSONResponse(
                 ['error' => 'Server error'],
@@ -348,7 +386,277 @@ class WopiController extends Controller {
         }
     }
 
-    private function getFileById(string $fileId, Folder $userFolder): ?File {
+    /**
+     * WOPI lock operations.
+     */
+    #[PublicPage]
+    #[NoCSRFRequired]
+    public function postFile(string $fileId): JSONResponse {
+
+        try {
+
+            $tokenData = $this->getValidatedTokenData($fileId);
+
+            if ($tokenData === null) {
+                return new JSONResponse(
+                    ['error' => 'Invalid token'],
+                    Http::STATUS_UNAUTHORIZED
+                );
+            }
+
+            $fileNode = $this->getFileForToken($fileId, $tokenData);
+
+            if (!$fileNode instanceof File) {
+                return new JSONResponse(
+                    ['error' => 'File not found'],
+                    Http::STATUS_NOT_FOUND
+                );
+            }
+
+            $override = strtoupper(
+                $this->getRequestHeader('X-WOPI-Override')
+            );
+
+            $requestLock = $this->getRequestHeader('X-WOPI-Lock');
+            $oldLock = $this->getRequestHeader('X-WOPI-OldLock');
+
+            $currentLock = $this->getCurrentLock($fileId);
+
+            if ($override === 'GET_LOCK') {
+                return $this->lockResponse($currentLock ?? '');
+            }
+
+            if (
+                !(bool)($tokenData['canWrite'] ?? false) ||
+                ($fileNode->getPermissions() & Constants::PERMISSION_UPDATE) === 0
+            ) {
+                return new JSONResponse(
+                    ['error' => 'File is not updateable'],
+                    Http::STATUS_FORBIDDEN
+                );
+            }
+
+            switch ($override) {
+
+                case 'LOCK':
+                    if (
+                        $requestLock === '' ||
+                        strlen($requestLock) > 1024
+                    ) {
+                        return new JSONResponse(
+                            ['error' => 'Invalid WOPI lock'],
+                            Http::STATUS_BAD_REQUEST
+                        );
+                    }
+
+                    if ($oldLock !== '') {
+
+                        if ($currentLock !== $oldLock) {
+                            return $this->lockMismatch(
+                                $currentLock ?? '',
+                                'Old lock does not match'
+                            );
+                        }
+
+                    } elseif (
+                        $currentLock !== null &&
+                        $currentLock !== $requestLock
+                    ) {
+                        return $this->lockMismatch(
+                            $currentLock,
+                            'File is locked by another session'
+                        );
+                    }
+
+                    /*
+                     * First editor:
+                     * Acquire Nextcloud native app-owned lock.
+                     */
+                    if ($currentLock === null) {
+                        $this->acquireNextcloudLock($fileNode);
+                    }
+
+                    /*
+                     * Store or replace WOPI lock ID.
+                     */
+                    $this->storeLock($fileId, $requestLock);
+                    $this->logger->info(
+                        'BoldDocServer WOPI LOCK acquired',
+                        [
+                            'app' => Application::APP_ID,
+                            'fileId' => $fileId,
+                        ]
+                    );
+                    return $this->lockResponse($requestLock);
+
+                case 'REFRESH_LOCK':
+                    if (
+                        $currentLock === null ||
+                        $currentLock !== $requestLock
+                    ) {
+                        return $this->lockMismatch(
+                            $currentLock ?? '',
+                            'Lock does not match'
+                        );
+                    }
+
+                    $this->storeLock($fileId, $requestLock);
+
+                    return $this->lockResponse($requestLock);
+
+                case 'UNLOCK':
+                    if (
+                        $currentLock === null ||
+                        $currentLock !== $requestLock
+                    ) {
+                        return $this->lockMismatch(
+                            $currentLock ?? '',
+                            'Lock does not match'
+                        );
+                    }
+
+                    /*
+                     * BoldDocServer must complete its final
+                     * PutFile before calling UNLOCK.
+                     */
+
+                    $this->releaseNextcloudLock($fileNode);
+
+                    $this->getCache()->remove(
+                        self::LOCK_CACHE_PREFIX . $fileId
+                    );
+
+                    $this->logger->info(
+                        'BoldDocServer WOPI UNLOCK completed',
+                        [
+                            'app' => Application::APP_ID,
+                            'fileId' => $fileId,
+                        ]
+                    );
+                    return new JSONResponse();
+                default:
+                    return new JSONResponse(
+                        ['error' => 'Unsupported WOPI operation'],
+                        Http::STATUS_NOT_IMPLEMENTED
+                    );
+            }
+        } catch (Throwable $exception) {
+            $this->logError(
+                'WOPI lock operation failed',
+                $exception,
+                $fileId
+            );
+
+            return new JSONResponse(
+                ['error' => 'WOPI lock operation failed'],
+                Http::STATUS_INTERNAL_SERVER_ERROR
+            );
+        }
+    }
+
+    /**
+     * Create Nextcloud app-owned lock context.
+     */
+    private function createLockContext(File $fileNode): LockContext {
+        return new LockContext(
+            $fileNode,
+            ILock::TYPE_APP,
+            Application::APP_ID
+        );
+    }
+
+    /**
+     * Acquire native Nextcloud collaborative lock.
+     */
+    private function acquireNextcloudLock(File $fileNode): void {
+
+        $context = $this->createLockContext($fileNode);
+
+        $this->lockManager->lock($context);
+    }
+
+    /**
+     * Release native Nextcloud collaborative lock.
+     */
+    private function releaseNextcloudLock(File $fileNode): void {
+
+        $context = $this->createLockContext($fileNode);
+
+        $this->lockManager->unlock($context);
+    }
+
+    /**
+     * Get current WOPI lock.
+     */
+    private function getCurrentLock(string $fileId): ?string {
+
+        $value = $this->getCache()->get(
+            self::LOCK_CACHE_PREFIX . $fileId
+        );
+
+        return is_string($value) && $value !== ''
+            ? $value
+            : null;
+    }
+
+    /**
+     * Store WOPI lock.
+     */
+    private function storeLock(string $fileId, string $lock): void {
+
+        $this->getCache()->set(
+            self::LOCK_CACHE_PREFIX . $fileId,
+            $lock,
+            self::LOCK_LIFETIME_SECONDS
+        );
+    }
+
+    /**
+     * Successful WOPI lock response.
+     */
+    private function lockResponse(string $lock): JSONResponse {
+
+        $response = new JSONResponse();
+
+        $response->addHeader('X-WOPI-Lock', $lock);
+
+        return $response;
+    }
+
+    /**
+     * WOPI lock conflict response.
+     */
+    private function lockMismatch(
+        string $currentLock,
+        string $reason
+    ): JSONResponse {
+
+        $response = new JSONResponse(
+            [],
+            Http::STATUS_CONFLICT
+        );
+
+        $response->addHeader(
+            'X-WOPI-Lock',
+            $currentLock
+        );
+
+        $response->addHeader(
+            'X-WOPI-LockFailureReason',
+            $reason
+        );
+
+        return $response;
+    }
+
+    /**
+     * Find file using Nextcloud file ID.
+     */
+    private function getFileById(
+        string $fileId,
+        Folder $userFolder
+    ): ?File {
+
         $nodes = $userFolder->getById((int)$fileId);
 
         foreach ($nodes as $node) {
@@ -638,4 +946,18 @@ class WopiController extends Controller {
     private function getCache() {
         return $this->cacheFactory->createDistributed();
     }
+
+    private function logError(
+    string $message,
+    Throwable $exception,
+    string $fileId): void {
+    $this->logger->error(
+        $message . ': ' . $exception->getMessage(),
+        [
+            'app' => Application::APP_ID,
+            'fileId' => $fileId,
+            'exception' => $exception,
+        ]
+    );
+}
 }
