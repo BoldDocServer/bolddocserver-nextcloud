@@ -15,8 +15,10 @@
     "@nextcloud/router": "^3.2.0"
   },
   "devDependencies": {
-    "@nextcloud/webpack-vue-config": "^7.1.0",
     "webpack": "^5.0.0",
     "webpack-cli": "^6.0.0"
+  },
+  "overrides": {
+    "minimatch": "11.0.8"
   }
 }
