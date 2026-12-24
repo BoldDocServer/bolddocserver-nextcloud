@@ -15,8 +15,8 @@
 * Open documents from Nextcloud and save changes back through WOPI
 * Word (DOCX, DOC, DOTX, DOCM, DOTM, DOT, RTF, XML, TXT, HTML): view, edit, and auto-save, with comments and track changes
 * Excel (XLSX, XLS, CSV, XLSM, XLSB): view, edit, and auto-save
+* PowerPoint (PPTX, PPTM, POTX, POTM): view, edit, and auto-save
 * PDF: view, annotate, fill forms, and save changes
-* PowerPoint (PPTX, PPTM, POTX, POTM): view, edit, and save
 * Images (PNG, JPG, BMP, SVG, WEBP): view, edit, and save
 * Collaborative editing for Word, Excel, and PDF documents, which requires Redis
 * Spell check for Word documents, using dictionary files supplied by the administrator

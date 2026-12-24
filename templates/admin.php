@@ -14,7 +14,7 @@ style('bolddocserver', 'admin');
 
 	<p class="settings-hint">
         <?php p($l->t(
-            "Syncfusion's BoldDocServer is a self-hosted document editing server. It lets you edit Word and Excel files, view and annotate PDFs, and collaborate in real time when enabled, all in your browser. You can also edit images and PowerPoint presentations."
+            "Syncfusion's BoldDocServer is a self-hosted document editing server. Edit Word, Excel, PowerPoint and image files, annotate PDFs, and collaborate in real time, all in your browser."
         )); ?>
     </p>
 
