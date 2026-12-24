@@ -12,8 +12,8 @@ This app connects Nextcloud Files to your own BoldDocServer using the WOPI proto
 
 - View, edit, and auto-save Word documents with Syncfusion DOCX Editor.
 - View, edit, and auto-save Excel workbooks with Syncfusion Spreadsheet Editor.
+- View, edit, and auto-save PowerPoint presentations with Syncfusion PPTX Editor.
 - View PDFs, add annotations and review changes, and save changes with Syncfusion PDF Viewer.
-- View PowerPoint presentations with Syncfusion PPTX Editor.
 - View, edit, and save images with Syncfusion Image Editor.
 - Collaborative editing for Word, Excel, and PDF documents (requires Redis).
 - Spell check for Word documents.
@@ -27,7 +27,7 @@ The connector app currently recognizes these file extensions.
 | --- | --- | --- |
 | Word and text | `docx`, `doc`, `dotx`, `docm`, `dotm`, `dot`, `rtf`, `html`, `htm`, `xml`, `txt` | View and edit |
 | Spreadsheets | `xlsx`, `xls`, `csv`, `xlsm`, `xlsb` | View and edit |
-| Presentations | `pptx`, `pptm`, `potx`, `potm` | View only. Editor is coming soon. |
+| Presentations | `pptx`, `pptm`, `potx`, `potm` | View and edit |
 | PDF | `pdf` | View, annotate and review |
 | Images | `jpg`, `jpeg`, `png`, `svg`, `webp`, `bmp` | View and edit |
 
